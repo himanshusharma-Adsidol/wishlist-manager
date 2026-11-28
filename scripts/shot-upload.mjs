@@ -1,0 +1,11 @@
+import { chromium } from "playwright";
+const out = decodeURIComponent(new URL("../screenshots/", import.meta.url).pathname);
+const b = await chromium.launch();
+const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+await p.goto("http://localhost:3210/", { waitUntil: "networkidle" });
+await p.getByRole("button", { name: /new upload/i }).first().click();
+await p.getByText("Upload image", { exact: true }).click();
+await p.locator('input[type=file]').setInputFiles([out + "overview-light.png", out + "upload-light.png"]);
+await p.waitForTimeout(600);
+await p.screenshot({ path: out + "upload-image.png" });
+await b.close();

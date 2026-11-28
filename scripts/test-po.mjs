@@ -1,0 +1,32 @@
+// Payout from "PO (INR)" / "PO (USD)" columns: the dollar column is used, the rupee one stays in the brief.
+import { chromium } from "playwright";
+import { signedIn, BASE } from "./_login.mjs";
+const b = await chromium.launch();
+const p = await (await signedIn(b, { viewport: { width: 1800, height: 1125 }, deviceScaleFactor: 0.8 })).newPage();
+let fails = 0;
+const ok = (c, n, x = "") => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", n, x); };
+const run = async (adv, text) => {
+  await p.goto(BASE + "/advertisers", { waitUntil: "load" });
+  await p.getByRole("button", { name: /upload offer list/i }).click();
+  await p.getByRole("button", { name: /select or add advertiser/i }).click();
+  await p.getByPlaceholder("Search or add new").fill(adv);
+  await p.getByRole("button", { name: new RegExp("Add ." + adv) }).click();
+  await p.locator("#adv-by").selectOption("Himanshu");
+  await p.getByText("Paste cells", { exact: true }).click();
+  await p.getByLabel("Pasted cells").fill(text);
+  await p.getByRole("button", { name: /read & preview/i }).click();
+  await p.getByText("Review the offer list").waitFor({ timeout: 30000 });
+  const pays = await p.locator("aside[role=dialog] tbody tr").evaluateAll((rs) => rs.map((r) => r.querySelectorAll("td")[4]?.textContent?.trim()));
+  await p.keyboard.press("Escape").catch(() => {});
+  return pays;
+};
+let pays = await run("Vserv Test", "Offer\tPO (INR)\tPO (USD)\tGEO\nDBS Digibank\t300 INR\t$3.15\tIN\nKotak 811\t250 INR\t$2.90\tIN\n");
+ok(pays[0]?.startsWith("$3.15") && pays[1]?.startsWith("$2.90"), "USD column chosen over INR", JSON.stringify(pays));
+pays = await run("Order Test", "Offer\tPO (USD)\tPO (INR)\tGEO\nDBS Digibank\t$3.15\t300 INR\tIN\n");
+ok(pays[0]?.startsWith("$3.15"), "USD chosen whatever the column order", JSON.stringify(pays));
+pays = await run("Single Test", "Campaign\tPrice\tGeo\nUber\t1.2\tIN\n");
+ok(pays[0]?.startsWith("1.2"), "single Price column still read", JSON.stringify(pays));
+pays = await run("Po Plain", "Offer\tPO\tGeo\nUber\t0.8$\tIN\n");
+ok(pays[0]?.startsWith("0.8$"), "plain PO still read", JSON.stringify(pays));
+await b.close();
+console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");

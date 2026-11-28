@@ -1,0 +1,14 @@
+import { chromium } from "playwright";
+const out = decodeURIComponent(new URL("../screenshots/", import.meta.url).pathname);
+const b = await chromium.launch();
+const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+p.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+await p.goto("http://localhost:3210/", { waitUntil: "networkidle" });
+await p.getByRole("button", { name: /change chart colour/i }).click();
+await p.getByRole("button", { name: "Blue", exact: true }).click();
+await p.waitForTimeout(500);
+await p.screenshot({ path: out + "accent-blue.png" });
+await p.reload({ waitUntil: "networkidle" });
+await p.waitForTimeout(1500);
+await p.screenshot({ path: out + "accent-blue-reload-full.png", fullPage: true });
+await b.close();

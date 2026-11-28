@@ -1,0 +1,7 @@
+seed
+data
+screenshots
+.env*
+scripts
+node_modules
+.next

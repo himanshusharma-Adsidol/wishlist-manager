@@ -1,0 +1,21 @@
+// Loads a sample list with one hidden row locally, checks the Hidden filter, screenshots it, then removes the list.
+import { chromium } from "playwright";
+import { signedIn, BASE } from "./_login.mjs";
+const b = await chromium.launch();
+const ctx = await signedIn(b, { viewport: { width: 1800, height: 1125 }, deviceScaleFactor: 0.8 });
+const H = { origin: BASE };
+const mk = (id, name, hidden) => ({ id, offerId: null, name, appName: name, geos: ["CA"], platform: "ios", androidPackage: null, iosAppId: null, previewUrl: null, payout: "$70", model: null, cap: null, kpi: null, status: "Active", category: "Games", ...(hidden ? { hidden: true } : {}) });
+const r = await ctx.request.post(BASE + "/api/advertisers/lists", { headers: H, data: { advertiser: "Hid Test", postedBy: "Himanshu", source: "gsheet", fileName: "Google Sheet", offers: [mk("a", "Live One", false), mk("b", "Live Two", false), mk("c", "Hidden Casino", true)] } });
+const { id } = await r.json();
+const p = await ctx.newPage();
+await p.goto(BASE + "/advertisers?advertiser=Hid%20Test", { waitUntil: "load" });
+await p.waitForTimeout(1000);
+const rows = async () => (await p.locator("main tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").slice(0, 40));
+console.log("default view:", await rows());
+console.log("filter buttons:", (await p.locator("main button").allInnerTexts()).filter((t) => /^(All|Live|Paused|Hidden|Upcoming)/.test(t)));
+await p.locator("main").getByText("Hidden 1", { exact: true }).first().click();
+await p.waitForTimeout(1200);
+console.log("hidden view:", await rows());
+await p.screenshot({ path: "screenshots/hidden-filter.png" });
+console.log("delete", (await ctx.request.delete(BASE + "/api/advertisers/lists/" + id, { headers: H })).status());
+await b.close();

@@ -1,0 +1,376 @@
+@import "tailwindcss";
+@import "flag-icons/css/flag-icons.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --page: #f5f4f1;
+  --surface: #ffffff;
+  --line: #e1ddd8;
+  --line-strong: #c8c2bb;
+  --ink: #0c0a09;
+  --muted: #57534e; /* secondary text: 7.6:1 on white */
+  --hover: #f3f1ee;
+  --subtle: #efedea;
+  --primary: #0c0a09;
+  --primary-fg: #ffffff;
+  --accent: #c6f432;
+  --accent-ink: #0c0a09;
+  --accent-soft: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-stroke: color-mix(in srgb, var(--accent) 64%, #000);
+  --chart-grid: #eeedeb;
+  --spark: #0c0a09;
+  --nav-bar: #0c0a09;
+  --shadow-card: 0 1px 2px rgb(12 10 9 / 0.05), 0 1px 1px rgb(12 10 9 / 0.03);
+  --shadow-ctl: 0 1px 2px rgb(12 10 9 / 0.07);
+  --sb-w: 15rem;
+  color-scheme: light;
+}
+html[data-rail="1"] {
+  --sb-w: 4rem;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hover: var(--hover);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-card: 8px;
+  --radius-ctl: 6px;
+}
+
+/* Everything is sized in rem, and the root size follows the window width.
+   So the panel keeps the same proportions and the same on-screen text size
+   whether the browser is at 80% zoom (its usual setting) or at 100%, instead
+   of getting cramped or cutting columns off. Limits stop it going tiny on a
+   small laptop or huge on a very wide screen. */
+html {
+  font-size: clamp(14.5px, 1.1111vw, 20px);
+}
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.label-caps {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+::selection {
+  background: var(--accent);
+  color: #0c0a09;
+}
+*:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* One look for every surface: cards lift slightly off the page, and every
+   button, field and dropdown trigger shares the same edge and shadow. In the
+   base layer so a component's own shadow (popovers, sheets) still wins. */
+@layer base {
+  .rounded-card.border.bg-surface {
+    box-shadow: var(--shadow-card);
+  }
+  button.rounded-ctl.border,
+  input.rounded-ctl.border,
+  select.rounded-ctl.border,
+  a.rounded-ctl.border {
+    box-shadow: var(--shadow-ctl);
+  }
+}
+/* Fields show focus with their own border, not the global ring. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Sidebar rail (desktop only), driven by html[data-rail] so there is no flash */
+.sidebar {
+  width: var(--sb-w);
+  transition: width 200ms ease, transform 200ms ease;
+}
+.main-shift {
+  transition: padding-left 200ms ease;
+}
+@media (min-width: 1024px) {
+  .main-shift {
+    padding-left: var(--sb-w);
+  }
+  html[data-rail="1"] .sb-label {
+    display: none;
+  }
+  html[data-rail="1"] .sb-item {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html[data-rail="1"] .sb-head {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html[data-rail="1"] .sb-badge-full {
+    display: none;
+  }
+  html[data-rail="1"] .sb-badge-dot {
+    display: block;
+  }
+  html[data-rail="1"] .sb-rail-hide {
+    display: none;
+  }
+  html[data-rail="1"] .sb-collapse-icon {
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 1023.98px) {
+  .sidebar {
+    width: 260px;
+    transform: translateX(-100%);
+  }
+  .sidebar[data-open="1"] {
+    transform: translateX(0);
+    box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* Motion */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.rise {
+  animation: rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.fade {
+  animation: fade 180ms ease both;
+}
+.spark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 900ms ease-out 150ms forwards;
+}
+.bar-grow {
+  transform-origin: left center;
+  animation: grow-x 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.sheet-in {
+  animation: sheet-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
+  .spark-line {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Login page */
+@keyframes lg-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lg-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+@keyframes lg-bar {
+  from { transform: scaleY(var(--lo)); }
+  to { transform: scaleY(var(--hi)); }
+}
+@keyframes lg-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes lg-chip {
+  0% { transform: translateY(0) scale(0.9); opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateY(-24rem) scale(1); opacity: 0; }
+}
+@keyframes lg-core {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent), 0 0 60px -10px color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 7%, transparent), 0 0 90px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+}
+@keyframes lg-sheen {
+  0%, 60% { transform: translateX(0) skewX(-18deg); }
+  100% { transform: translateX(520%) skewX(-18deg); }
+}
+@keyframes lg-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 3rem 3rem, 3rem 3rem; }
+}
+.lg-in {
+  animation: lg-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.lg-shake {
+  animation: lg-shake 360ms ease;
+}
+.lg-bar {
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 92%, transparent), color-mix(in srgb, var(--accent) 28%, transparent));
+  animation: lg-bar ease-in-out infinite alternate;
+}
+.lg-ring {
+  animation: lg-spin linear infinite;
+}
+.lg-chip {
+  animation: lg-chip linear infinite backwards;
+}
+.lg-core {
+  animation: lg-core 5.5s ease-in-out infinite;
+}
+.lg-sheen {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent);
+  animation: lg-sheen 4.2s ease-in-out infinite;
+}
+.lg-grid {
+  background-image: linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 3rem 3rem;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, #000 30%, transparent 100%);
+  animation: lg-drift 14s linear infinite;
+}
+.lg-glow {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+}
+
+/* While a filter change is loading, the old results are blurred and a note says so, so stale rows are never mistaken for the answer. */
+[data-filterbar] ~ *,
+[data-results] {
+  transition: filter 0.25s ease 0.15s, opacity 0.25s ease 0.15s;
+}
+html[data-filtering] [data-filterbar] ~ *,
+html[data-filtering] [data-results] {
+  filter: blur(3px);
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+}
+html[data-filtering] [data-filterbar]::after {
+  content: "Updating results…";
+  position: absolute;
+  top: calc(100% + 1.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 0.5rem 1.1rem 0.5rem 2.9rem;
+  border-radius: 999px;
+  background: var(--primary, #111);
+  color: var(--primary-fg, #fff);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  animation: wm-pop 0.2s ease 0.2s both;
+}
+html[data-filtering] [data-filterbar]::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1.25rem + 0.65rem);
+  left: calc(50% - 4.7rem);
+  z-index: 31;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: var(--primary-fg, #fff);
+  border-radius: 50%;
+  animation: wm-spin 0.7s linear infinite, wm-pop 0.2s ease 0.2s both;
+}
+@keyframes wm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wm-pop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

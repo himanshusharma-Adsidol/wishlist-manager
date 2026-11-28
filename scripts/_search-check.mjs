@@ -1,0 +1,20 @@
+// Local check: an Adslync-style offer found through the top-bar search on Advertiser Offers.
+import { chromium } from "playwright";
+import { signedIn, BASE } from "./_login.mjs";
+const b = await chromium.launch();
+const ctx = await signedIn(b, { viewport: { width: 1800, height: 1125 }, deviceScaleFactor: 0.8 });
+const H = { origin: BASE };
+const mk = (id, name, extra = {}) => ({ id, offerId: null, name, appName: name, geos: ["US"], platform: "both", androidPackage: "com.gma.water.sort.puzzle", iosAppId: "1514542157", previewUrl: null, payout: "Android: $0.4 per install\r\niOS: $0.5 per install", model: null, cap: null, kpi: null, status: "Active", category: "Games", mmp: "Adjust", ...extra });
+const r = await ctx.request.post(BASE + "/api/advertisers/lists", { headers: H, data: { advertiser: "Sch Test", postedBy: "Himanshu", source: "gsheet", fileName: "Google Sheet", offers: [mk("a", "Water Sort Puzzle"), mk("b", "Other App", { androidPackage: null, iosAppId: null })] } });
+const { id } = await r.json();
+const p = await ctx.newPage();
+await p.goto(BASE + "/advertisers", { waitUntil: "load" });
+await p.waitForTimeout(800);
+await p.getByPlaceholder(/search offers/i).fill("water");
+await p.keyboard.press("Enter");
+await p.waitForTimeout(2000);
+console.log("url after search:", p.url());
+console.log("rows:", (await p.locator("main tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").slice(0, 50)));
+await p.screenshot({ path: "screenshots/search-check.png" });
+console.log("delete", (await ctx.request.delete(BASE + "/api/advertisers/lists/" + id, { headers: H })).status());
+await b.close();
