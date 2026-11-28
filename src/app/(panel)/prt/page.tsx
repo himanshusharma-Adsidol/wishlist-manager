@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Pencil, Trash2, X, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, X, ExternalLink, Upload } from "lucide-react";
 import type { Prt, PrtStatus } from "@/lib/types";
 
 const STATUSES: PrtStatus[] = ["Approaching", "Replied", "Onboarded", "Rejected", "Not Onboarded"];
@@ -16,6 +16,33 @@ function emptyForm() {
   return { prt: "", linkedin: "", status: "Approaching" as PrtStatus, notes: "" };
 }
 
+function parseDiscord(text: string) {
+  const entries: { prt: string; linkedin: string; notes: string }[] = [];
+  const blocks = text.split(/\n\s*\n/);
+  for (const block of blocks) {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    let prt = "", linkedin = "", notes: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith("AF_PRT")) {
+        const m = line.match(/prt[=:]\s*(\S+)/i);
+        prt = m ? m[1] : line;
+      } else if (line.startsWith("Adv")) {
+        const m = line.match(/[:]\s*(.+)/);
+        if (m) prt = m[1].trim();
+      } else if (/^linkedin|^LinkedIn/i.test(line) || line.startsWith("AF_LINKEDIN")) {
+        const m = line.match(/[:]\s*(.+)/);
+        if (m) linkedin = m[1].trim();
+      } else if (/^https?:\/\//.test(line) && line.toLowerCase().includes("linkedin")) {
+        linkedin = line;
+      } else if (!/^(Adv|AF_PRT|OS|Payable|Payout|GEOS|KPI|MMP|Preview|Play |OfferName|AF_|Offer)/i.test(line) && line.length > 2) {
+        if (!/^[A-Z]{2}:/i.test(line) && !/^#/i.test(line)) notes.push(line);
+      }
+    }
+    if (prt) entries.push({ prt, linkedin, notes: notes.join("; ") });
+  }
+  return entries;
+}
+
 export default function PrtPage() {
   const [rows, setRows] = useState<Prt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +50,10 @@ export default function PrtPage() {
   const [form, setForm] = useState(emptyForm());
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{ notes: string; status: PrtStatus; linkedin: string } | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importPreview, setImportPreview] = useState<{ prt: string; linkedin: string; notes: string }[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/prts");
@@ -63,6 +94,21 @@ export default function PrtPage() {
     load();
   };
 
+  const doImport = async () => {
+    if (!importPreview.length) return;
+    setImporting(true);
+    try {
+      const res = await fetch("/api/prts/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries: importPreview }),
+      });
+      if (res.ok) { setShowImport(false); setImportText(""); setImportPreview([]); load(); }
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
@@ -72,12 +118,14 @@ export default function PrtPage() {
             Track agency PRTs, outreach status, and notes. <span className="num">{rows.length}</span> entries.
           </p>
         </div>
-        <button
-          onClick={() => { setShowForm(!showForm); setForm(emptyForm()); }}
-          className="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-accent px-3 py-1.5 text-[0.8125rem] font-medium text-accent-ink shadow-ctl hover:brightness-110"
-        >
-          <Plus size={14} /> Add PRT
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 py-1.5 text-[0.8125rem] font-medium hover:bg-hover">
+            <Upload size={14} /> Import
+          </button>
+          <button onClick={() => { setShowForm(!showForm); setForm(emptyForm()); }} className="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-accent px-3 py-1.5 text-[0.8125rem] font-medium text-accent-ink shadow-ctl hover:brightness-110">
+            <Plus size={14} /> Add PRT
+          </button>
+        </div>
       </div>
 
       {showForm && (
@@ -85,41 +133,21 @@ export default function PrtPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2 lg:col-span-1">
               <label className="label-caps mb-1 block">PRT *</label>
-              <input
-                autoFocus
-                value={form.prt}
-                onChange={(e) => setForm({ ...form, prt: e.target.value })}
-                placeholder="Agency name or PRT"
-                className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink"
-              />
+              <input autoFocus value={form.prt} onChange={(e) => setForm({ ...form, prt: e.target.value })} placeholder="Agency name or PRT" className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink" />
             </div>
             <div>
               <label className="label-caps mb-1 block">LinkedIn</label>
-              <input
-                value={form.linkedin}
-                onChange={(e) => setForm({ ...form, linkedin: e.target.value })}
-                placeholder="https://linkedin.com/…"
-                className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink"
-              />
+              <input value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} placeholder="https://linkedin.com/…" className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink" />
             </div>
             <div>
               <label className="label-caps mb-1 block">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as PrtStatus })}
-                className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink"
-              >
+              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as PrtStatus })} className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink">
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
             <div>
               <label className="label-caps mb-1 block">Notes</label>
-              <input
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder="Budget timing, follow-ups…"
-                className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink"
-              />
+              <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Budget timing, follow-ups…" className="w-full rounded-ctl border border-line bg-page px-2.5 py-1.5 text-sm outline-none focus:border-ink" />
             </div>
           </div>
           <div className="mt-3 flex justify-end gap-2">
@@ -129,10 +157,38 @@ export default function PrtPage() {
         </div>
       )}
 
+      {showImport && (
+        <div className="rise rounded-card border border-line bg-surface p-5 shadow-card">
+          <h3 className="text-sm font-semibold">Import from Discord #prt</h3>
+          <p className="mt-1 text-xs text-muted">Paste the raw messages from the Discord channel below. Each block (separated by a blank line) becomes one PRT entry.</p>
+          <textarea autoFocus value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={`Adv : yelling\nOfferName : short tv\nOS : Android\nPreview Link : https://play.google.com/...\nPayable Event : CPA\nPayout : $4.5\nGEOS : United States of America\nKPI : ROI>100%\nMMP : Appsflyer\nAF_PRT : prt=premediatedlimited\n\nAdv : another_agency\n...`} className="mt-3 h-56 w-full rounded-ctl border border-line bg-page p-2.5 text-xs font-mono outline-none focus:border-ink" />
+          <div className="mt-3 flex justify-end gap-2">
+            <button onClick={() => { setShowImport(false); setImportText(""); setImportPreview([]); }} className="rounded-ctl border border-line px-3 py-1.5 text-xs hover:bg-hover">Cancel</button>
+            <button onClick={() => setImportPreview(parseDiscord(importText))} className="rounded-ctl border border-line px-3 py-1.5 text-xs hover:bg-hover">Parse</button>
+          </div>
+
+          {importPreview.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs text-muted">Parsed {importPreview.length} entries:</p>
+              <div className="mt-2 max-h-44 overflow-auto rounded-ctl border border-line">
+                <table className="w-full text-[0.7rem]">
+                  <thead><tr className="border-b border-line text-left label-caps"><th className="px-2 py-1">PRT</th><th className="px-2 py-1">LinkedIn</th><th className="px-2 py-1">Notes</th></tr></thead>
+                  <tbody>{importPreview.map((p, i) => <tr key={i} className="border-b border-line last:border-0"><td className="px-2 py-1">{p.prt}</td><td className="px-2 py-1">{p.linkedin || "—"}</td><td className="px-2 py-1 text-muted">{p.notes.slice(0, 50) || "—"}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <div className="mt-3 flex justify-end gap-2">
+                <button onClick={() => setImportPreview([])} className="rounded-ctl border border-line px-3 py-1.5 text-xs hover:bg-hover">Back</button>
+                <button onClick={doImport} disabled={importing} className="rounded-ctl bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink disabled:opacity-40">{importing ? "Importing…" : `Import ${importPreview.length}`}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <div className="text-sm text-muted">Loading…</div>
       ) : rows.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface p-12 text-center text-sm text-muted">No PRTs yet. Click "Add PRT" to get started.</div>
+        <div className="rounded-card border border-line bg-surface p-12 text-center text-sm text-muted">No PRTs yet. Add one manually or import from Discord.</div>
       ) : (
         <section className="rise scroll-thin overflow-x-auto rounded-card border border-line bg-surface">
           <table className="w-full min-w-[60rem] border-collapse text-[0.8125rem]">
@@ -180,9 +236,7 @@ export default function PrtPage() {
                       {isEditing ? (
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={saveEdit} className="rounded-ctl bg-accent px-2 py-1 text-[0.6875rem] font-medium text-accent-ink">Save</button>
-                          <button onClick={() => { setEditId(null); setEditForm(null); }} className="rounded-ctl border border-line px-2 py-1 text-[0.6875rem] hover:bg-hover">
-                            <X size={12} />
-                          </button>
+                          <button onClick={() => { setEditId(null); setEditForm(null); }} className="rounded-ctl border border-line px-2 py-1 text-[0.6875rem] hover:bg-hover"><X size={12} /></button>
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-0.5">

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getUser } from "./auth";
-import { query, tx, type Query } from "./db";
+import { query, tx, type Query, migrate } from "./db";
 import type { AdvList, AdvOffer, Offer, Prt, ReviewItem, StoredRequest, Upload } from "../types";
 
 /** Everything the panel shows, read in a single round trip and reused for the rest of the request. */
@@ -123,6 +123,7 @@ export const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${
 
 export async function getPrts(): Promise<Prt[]> {
   if (!(await getUser())) redirect("/login");
+  await migrate();
   const rows = await query<{ id: string; prt: string; linkedin: string | null; date_added: string; status: string; notes: string | null }>(
     "select id, prt, linkedin, to_char(date_added, 'YYYY-MM-DD') as date_added, status, notes from prts order by date_added desc, id",
   );
@@ -130,12 +131,14 @@ export async function getPrts(): Promise<Prt[]> {
 }
 
 export async function savePrt(prt: string, linkedin: string | null, status: Prt["status"], notes: string | null) {
+  await migrate();
   const id = newId("prt");
   await query("insert into prts (id, prt, linkedin, status, notes) values ($1, $2, $3, $4, $5)", [id, prt, linkedin, status, notes]);
   return id;
 }
 
 export async function updatePrt(id: string, patch: { linkedin?: string | null; status?: Prt["status"]; notes?: string | null }) {
+  await migrate();
   const sets: string[] = [];
   const params: unknown[] = [id];
   if (patch.linkedin !== undefined) { sets.push(`linkedin = $${params.length + 1}`); params.push(patch.linkedin); }
@@ -146,6 +149,7 @@ export async function updatePrt(id: string, patch: { linkedin?: string | null; s
 }
 
 export async function deletePrt(id: string) {
+  await migrate();
   await query("delete from prts where id = $1", [id]);
 }
 

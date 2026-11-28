@@ -20,7 +20,31 @@ interface Engine {
   tx(queries: Query[]): Promise<void>;
 }
 
-const g = globalThis as unknown as { __wmDb?: Promise<Engine> };
+const g = globalThis as unknown as { __wmDb?: Promise<Engine>; __wmMigrated?: Promise<void> };
+
+const MIGRATIONS = `
+create table if not exists prts (
+  id text primary key,
+  prt text not null,
+  linkedin text,
+  date_added date not null default current_date,
+  status text not null default 'Approaching',
+  notes text
+);
+create index if not exists prts_status_idx on prts (status);
+`;
+
+async function migrate() {
+  if (!g.__wmMigrated) {
+    g.__wmMigrated = (async () => {
+      const stmts = MIGRATIONS.split(";").map((s) => s.trim()).filter(Boolean);
+      for (const stmt of stmts) { await query(stmt); }
+    })();
+  }
+  await g.__wmMigrated;
+}
+
+export { migrate };
 
 async function neonEngine(url: string): Promise<Engine> {
   const { neon } = await import("@neondatabase/serverless");
