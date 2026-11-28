@@ -1,6 +1,6 @@
-import { BarChart3, Building2, Flame, GitCompareArrows, Scale, Globe, Layers, LayoutGrid, ListChecks, Upload, Users, FileStack, type LucideIcon } from "lucide-react";
+import { BarChart3, Building2, Flame, GitCompareArrows, Scale, Globe, Layers, LayoutGrid, ListChecks, Upload, Users, FileStack, Handshake, type LucideIcon } from "lucide-react";
 
-export type NavGroup = "publishers" | "advertisers" | "match";
+export type NavGroup = "publishers" | "advertisers" | "match" | "prt";
 
 export interface NavItem {
   href: string;
@@ -14,6 +14,7 @@ export const GROUPS: { id: NavGroup; label: string }[] = [
   { id: "publishers", label: "Publishers" },
   { id: "advertisers", label: "Advertisers" },
   { id: "match", label: "Matching" },
+  { id: "prt", label: "PRT" },
 ];
 
 export const NAV: NavItem[] = [
@@ -29,6 +30,7 @@ export const NAV: NavItem[] = [
   { href: "/advertisers/lists", label: "Offer Lists", icon: FileStack, group: "advertisers", blurb: "Uploaded offer lists, per advertiser." },
   { href: "/compare", label: "Compare Payouts", icon: Scale, group: "match", blurb: "Which agency pays most for the same app." },
   { href: "/matches", label: "Match Offers", icon: GitCompareArrows, group: "match", blurb: "Advertiser offers that publishers have asked for." },
+  { href: "/prt", label: "PRT", icon: Handshake, group: "prt", blurb: "Track agency PRTs, outreach status and notes." },
 ];
 
 /** The nav item for a path: the longest href that matches wins, so /advertisers/lists is not taken for /advertisers. */

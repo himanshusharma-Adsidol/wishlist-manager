@@ -30,3 +30,5 @@ alter table advertiser_lists add column if not exists raw jsonb;
 
 -- Publisher renames: every name in from_name is shown as to_name everywhere.
 create table if not exists publisher_aliases (from_name text primary key, to_name text not null, updated_at timestamptz not null default now());
+create table if not exists prts (id text primary key, prt text not null, linkedin text, date_added date not null default current_date, status text not null default 'Approaching', notes text);
+create index if not exists prts_status_idx on prts (status);

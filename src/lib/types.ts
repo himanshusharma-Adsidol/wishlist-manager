@@ -159,3 +159,14 @@ export interface Match {
   publishers: PublisherAsk[];
   last: string;
 }
+
+export type PrtStatus = "Approaching" | "Replied" | "Onboarded" | "Rejected" | "Not Onboarded";
+
+export interface Prt {
+  id: string;
+  prt: string;
+  linkedin: string | null;
+  dateAdded: string;
+  status: PrtStatus;
+  notes: string | null;
+}

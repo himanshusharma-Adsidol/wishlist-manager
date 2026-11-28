@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getUser } from "./auth";
 import { query, tx, type Query } from "./db";
-import type { AdvList, AdvOffer, Offer, ReviewItem, StoredRequest, Upload } from "../types";
+import type { AdvList, AdvOffer, Offer, Prt, ReviewItem, StoredRequest, Upload } from "../types";
 
 /** Everything the panel shows, read in a single round trip and reused for the rest of the request. */
 export interface Snapshot {
@@ -118,6 +118,36 @@ export async function setLink(key: string, url: string | null, status: "confirme
 }
 
 export const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+// ── PRTs ──────────────────────────────────────────────────────────────────
+
+export async function getPrts(): Promise<Prt[]> {
+  if (!(await getUser())) redirect("/login");
+  const rows = await query<{ id: string; prt: string; linkedin: string | null; date_added: string; status: string; notes: string | null }>(
+    "select id, prt, linkedin, to_char(date_added, 'YYYY-MM-DD') as date_added, status, notes from prts order by date_added desc, id",
+  );
+  return rows.map((r) => ({ id: r.id, prt: r.prt, linkedin: r.linkedin, dateAdded: r.date_added, status: r.status as Prt["status"], notes: r.notes }));
+}
+
+export async function savePrt(prt: string, linkedin: string | null, status: Prt["status"], notes: string | null) {
+  const id = newId("prt");
+  await query("insert into prts (id, prt, linkedin, status, notes) values ($1, $2, $3, $4, $5)", [id, prt, linkedin, status, notes]);
+  return id;
+}
+
+export async function updatePrt(id: string, patch: { linkedin?: string | null; status?: Prt["status"]; notes?: string | null }) {
+  const sets: string[] = [];
+  const params: unknown[] = [id];
+  if (patch.linkedin !== undefined) { sets.push(`linkedin = $${params.length + 1}`); params.push(patch.linkedin); }
+  if (patch.status !== undefined) { sets.push(`status = $${params.length + 1}`); params.push(patch.status); }
+  if (patch.notes !== undefined) { sets.push(`notes = $${params.length + 1}`); params.push(patch.notes); }
+  if (!sets.length) return;
+  await query(`update prts set ${sets.join(", ")} where id = $1`, params);
+}
+
+export async function deletePrt(id: string) {
+  await query("delete from prts where id = $1", [id]);
+}
 
 /** Every advertiser offer list, oldest first. Read once per request, and only for a signed-in user. */
 async function loadAdvertisers(): Promise<AdvList[]> {
